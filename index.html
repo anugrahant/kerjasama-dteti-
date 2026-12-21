@@ -315,11 +315,11 @@
     }
 
     function updateKPI() {
-        document.getElementById("kpi-total").textContent = allRecords.length;
-        document.getElementById("kpi-int").textContent = allRecords.filter(r => /internasional/i.test(r.tingkat)).length;
-        document.getElementById("kpi-nas").textContent = allRecords.filter(r => /nasional/i.test(r.tingkat)).length;
-        document.getElementById("kpi-doc").textContent = allRecords.filter(r => r.linkDokumen && r.linkDokumen.startsWith("http")).length;
-    }
+    document.getElementById("kpi-total").textContent = allRecords.length;
+    document.getElementById("kpi-int").textContent = allRecords.filter(r => /internasional/i.test(r.tingkat)).length;
+    document.getElementById("kpi-nas").textContent = allRecords.filter(r => /nasional/i.test(r.tingkat) && !/internasional/i.test(r.tingkat)).length;
+    document.getElementById("kpi-doc").textContent = allRecords.filter(r => r.linkDokumen && r.linkDokumen.startsWith("http")).length;
+}
 
     function getFiltered() {
         const q = document.getElementById("search-input").value.toLowerCase().trim();
