@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Dashboard Kerja Sama DTETI</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+    <style>
+        :root {
+            --navy: #0e3d6e;
+            --navy-dark: #092c50;
+            --amber: #f59e0b;
+            --amber-hover: #d97706;
+            --bg: #f1f5f9;
+            --card: #ffffff;
+            --text: #1e293b;
+            --muted: #64748b;
+            --border: #cbd5e1;
+            --border-light: #e2e8f0;
+            --success: #0d9488;
+            --danger: #ef4444;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+        body { background: var(--bg); color: var(--text); padding-bottom: 48px; }
+
+        header {
+            background: linear-gradient(90deg, var(--navy-dark), var(--navy));
+            color: #fff; padding: 16px 22px;
+            display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.15);
+        }
+        .header-brand h1 { font-size: 1.25rem; font-weight: 700; }
+        .header-brand p { font-size: 0.8rem; color: #cbd5e1; margin-top: 3px; }
+        .header-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+        .btn {
+            border: 1px solid transparent; border-radius: 6px; padding: 8px 12px;
+            font-size: 0.81rem; font-weight: 600; cursor: pointer;
+            display: inline-flex; align-items: center; gap: 5px; transition: 0.15s;
+        }
+        .btn-glass { background: rgba(255,255,255,0.14); color: #fff; border-color: rgba(255,255,255,0.25); }
+        .btn-glass:hover { background: rgba(255,255,255,0.24); }
+        .btn-amber { background: var(--amber); color: #111827; }
+        .btn-amber:hover { background: var(--amber-hover); color: #fff; }
+        .btn-primary { background: var(--navy); color: #fff; }
+        .btn-outline { background: #fff; color: var(--text); border-color: var(--border); }
+        .btn-save { background: var(--success); color: #fff; }
+        .btn-sm { padding: 5px 9px; font-size: 0.75rem; }
+
+        .container { max-width: 1400px; margin: 18px auto; padding: 0 18px; }
+        .tabs-bar { display: inline-flex; flex-wrap: wrap; gap: 4px; background: #e2e8f0; padding: 5px; border-radius: 10px; margin-bottom: 16px; }
+        .tab-btn { border: none; background: transparent; color: #334155; padding: 9px 15px; border-radius: 7px; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
+        .tab-btn.active { background: #fff; color: var(--navy); box-shadow: 0 1px 4px rgba(0,0,0,0.1); }
+        .tab-panel { display: none; }
+        .tab-panel.active { display: block; }
+
+        .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 16px; }
+        .kpi-card { background: #fff; border: 1px solid var(--border-light); border-left: 4px solid var(--navy); border-radius: 10px; padding: 14px 16px; }
+        .kpi-card.blue { border-left-color: #2563eb; }
+        .kpi-card.teal { border-left-color: #0d9488; }
+        .kpi-card.amber { border-left-color: #f59e0b; }
+        .kpi-label { font-size: 0.75rem; font-weight: 700; color: var(--muted); text-transform: uppercase; }
+        .kpi-val { font-size: 1.7rem; font-weight: 700; margin-top: 4px; color: var(--navy-dark); }
+
+        .panel { background: var(--card); border: 1px solid var(--border-light); border-radius: 12px; padding: 20px; box-shadow: 0 1px 4px rgba(15,23,42,0.05); }
+        .filters { display: flex; flex-wrap: wrap; gap: 9px; margin-bottom: 14px; }
+        .filters input, .filters select { padding: 9px 11px; border: 1px solid var(--border); border-radius: 7px; font-size: 0.85rem; background: #fff; }
+        .filters input[type="text"] { flex: 1; min-width: 220px; }
+
+        .table-wrap { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.82rem; min-width: 980px; }
+        th, td { padding: 10px 9px; border-bottom: 1px solid var(--border-light); text-align: left; vertical-align: top; }
+        th { background: #f8fafc; color: #334155; font-weight: 700; white-space: nowrap; }
+        tr:hover td { background: #f8fafc; }
+
+        .badge { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 0.71rem; font-weight: 700; white-space: nowrap; }
+        .badge-int { background: #dbeafe; color: #1e40af; }
+        .badge-nas { background: #dcfce7; color: #166534; }
+        .badge-lok { background: #fef3c7; color: #92400e; }
+        .badge-ok { background: #ccfbf1; color: #115e59; }
+        .badge-miss { background: #fee2e2; color: #991b1b; }
+        .doc-link { color: #1d4ed8; font-weight: 600; text-decoration: none; }
+        .doc-link:hover { text-decoration: underline; }
+
+        .charts-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; margin-bottom: 22px; }
+        .chart-card { background: #fff; border: 1px solid var(--border-light); border-radius: 10px; padding: 16px; }
+        .chart-card h3 { font-size: 0.92rem; color: var(--navy-dark); margin-bottom: 12px; border-bottom: 1px solid var(--border-light); padding-bottom: 6px; }
+        .chart-box { position: relative; height: 240px; }
+
+        .summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+        .summary-card { background: #fff; border: 1px solid var(--border-light); border-radius: 10px; padding: 16px; }
+        .summary-card h3 { font-size: 0.95rem; color: var(--navy-dark); margin-bottom: 10px; border-bottom: 1px solid var(--border-light); padding-bottom: 6px; }
+        .sum-table { width: 100%; border-collapse: collapse; font-size: 0.83rem; min-width: 0; }
+        .sum-table td { padding: 6px 4px; border-bottom: 1px solid #f1f5f9; }
+        .sum-table td:last-child { text-align: right; font-weight: 700; color: var(--navy-dark); }
+
+        .form-grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+        .form-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+        .form-group { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
+        .form-group label { font-size: 0.8rem; font-weight: 700; color: #334155; }
+        .form-group input, .form-group select, .form-group textarea { width: 100%; padding: 9px 11px; border: 1px solid var(--border); border-radius: 7px; font-size: 0.9rem; }
+        .pagination { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 14px; font-size: 0.82rem; color: var(--muted); }
+
+        .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #0f172a; color: #fff; padding: 10px 16px; border-radius: 8px; font-size: 0.83rem; opacity: 0; transition: 0.2s; pointer-events: none; z-index: 2000; }
+        .toast.show { opacity: 1; }
+        @media (max-width: 760px) { .form-grid-2, .form-grid-3 { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="header-brand">
+        <h1>Dashboard Kerja Sama DTETI</h1>
+        <p>Departemen Teknik Elektro dan Teknologi Informasi — FT UGM • Sinkronisasi Otomatis Google Sheets</p>
+    </div>
+    <div class="header-actions">
+        <button class="btn btn-glass" onclick="openGasModal()">🔗 Sync G-Sheet</button>
+        <button class="btn btn-glass" onclick="exportCSV()">📄 Export CSV</button>
+        <button class="btn btn-glass" onclick="autoSyncFromGas()">↻ Refresh Data</button>
+        <button class="btn btn-amber" onclick="switchTab('form')">+ Tambah Kerja Sama</button>
+    </div>
+</header>
+
+<div class="container">
+    <div class="tabs-bar">
+        <button class="tab-btn active" data-tab="data" onclick="switchTab('data')">📋 Data Kerja Sama</button>
+        <button class="tab-btn" data-tab="ringkasan" onclick="switchTab('ringkasan')">📊 Ringkasan &amp; Grafik</button>
+        <button class="tab-btn" data-tab="form" onclick="switchTab('form')">➕ Tambah Data Baru</button>
+    </div>
+
+    <!-- TAB 1: DATA -->
+    <section id="tab-data" class="tab-panel active">
+        <div class="kpi-grid">
+            <div class="kpi-card"><div class="kpi-label">Total Kerja Sama</div><div class="kpi-val" id="kpi-total">0</div></div>
+            <div class="kpi-card blue"><div class="kpi-label">Internasional</div><div class="kpi-val" id="kpi-int">0</div></div>
+            <div class="kpi-card teal"><div class="kpi-label">Nasional</div><div class="kpi-val" id="kpi-nas">0</div></div>
+            <div class="kpi-card amber"><div class="kpi-label">Ada Link Dokumen</div><div class="kpi-val" id="kpi-doc">0</div></div>
+        </div>
+
+        <div class="panel">
+            <div class="filters">
+                <input type="text" id="search-input" placeholder="Cari no dokumen, judul, mitra, PIC, deskripsi..." oninput="renderTable(1)">
+                <select id="filter-jenis" onchange="renderTable(1)"><option value="">Semua Jenis Dokumen</option></select>
+                <select id="filter-tingkat" onchange="renderTable(1)"><option value="">Semua Tingkat</option></select>
+                <select id="filter-tridarma" onchange="renderTable(1)"><option value="">Semua Tridarma</option></select>
+                <select id="filter-doc" onchange="renderTable(1)">
+                    <option value="">Semua Dokumen</option>
+                    <option value="ada">Ada Link Dokumen</option>
+                    <option value="kosong">Belum Ada Link</option>
+                </select>
+            </div>
+
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>No Dokumen &amp; Jenis</th>
+                            <th>Judul Kerja Sama &amp; Mitra</th>
+                            <th>PIC / Dosen &amp; Tridarma</th>
+                            <th>Tingkat &amp; Lingkup Prodi</th>
+                            <th>Periode &amp; Jangka</th>
+                            <th>Deskripsi &amp; Catatan</th>
+                            <th>Dokumen</th>
+                        </tr>
+                    </thead>
+                    <tbody id="table-body"></tbody>
+                </table>
+            </div>
+
+            <div class="pagination">
+                <div id="page-info">Menampilkan 0 data</div>
+                <div style="display:flex; gap:8px; align-items:center;">
+                    <select id="page-size" onchange="changePageSize(this.value)" style="padding:5px 8px; border:1px solid #cbd5e1; border-radius:6px;">
+                        <option value="10">10 / hal</option>
+                        <option value="20" selected>20 / hal</option>
+                        <option value="50">50 / hal</option>
+                        <option value="all">Semua</option>
+                    </select>
+                    <button class="btn btn-outline btn-sm" id="prev-btn" onclick="changePage(-1)">← Prev</button>
+                    <button class="btn btn-outline btn-sm" id="next-btn" onclick="changePage(1)">Next →</button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- TAB 2: RINGKASAN -->
+    <section id="tab-ringkasan" class="tab-panel">
+        <div class="panel">
+            <h2 style="font-size:1.1rem; color:var(--navy-dark); margin-bottom:14px;">Rekapitulasi &amp; Grafik Kerja Sama</h2>
+            <div class="charts-grid">
+                <div class="chart-card"><h3>Jenis Dokumen Kerja Sama</h3><div class="chart-box"><canvas id="chart-jenis"></canvas></div></div>
+                <div class="chart-card"><h3>Tingkat Kerja Sama</h3><div class="chart-box"><canvas id="chart-tingkat"></canvas></div></div>
+                <div class="chart-card"><h3>Kategori Tridarma</h3><div class="chart-box"><canvas id="chart-tridarma"></canvas></div></div>
+                <div class="chart-card"><h3>Kelengkapan Link Dokumen</h3><div class="chart-box"><canvas id="chart-doc"></canvas></div></div>
+            </div>
+            <div class="summary-grid" id="summary-grid"></div>
+        </div>
+    </section>
+
+    <!-- TAB 3: FORM TAMBAH -->
+    <section id="tab-form" class="tab-panel">
+        <div class="panel">
+            <h2 style="font-size:1.1rem; color:var(--navy-dark); margin-bottom:14px;">Tambah Data Kerja Sama Baru</h2>
+            <form id="ks-form" onsubmit="handleSubmitForm(event)">
+                <div class="form-grid-3">
+                    <div class="form-group"><label>No Dokumen</label><input type="text" id="f-no" placeholder="Contoh: 123/UN1/FTK/..."></div>
+                    <div class="form-group"><label>Jenis Dokumen Kerja sama *</label><input type="text" id="f-jenis" required placeholder="MoU / PKS / IA"></div>
+                    <div class="form-group"><label>Tingkat Kerja sama *</label><select id="f-tingkat" required><option value="Nasional">Nasional</option><option value="Internasional">Internasional</option><option value="Lokal/Wilayah">Lokal/Wilayah</option></select></div>
+                </div>
+                <div class="form-grid-2">
+                    <div class="form-group"><label>Judul Kerja sama *</label><input type="text" id="f-judul" required></div>
+                    <div class="form-group"><label>Mitra *</label><input type="text" id="f-mitra" required></div>
+                </div>
+                <div class="form-grid-3">
+                    <div class="form-group"><label>PIC/Dosen yang terlibat</label><input type="text" id="f-pic"></div>
+                    <div class="form-group"><label>Kategori Tridarma</label><input type="text" id="f-tridarma" placeholder="Pendidikan / Penelitian / Abdimas"></div>
+                    <div class="form-group"><label>Lingkup Prodi yang bisa masuk</label><input type="text" id="f-prodi" placeholder="TI / TE / TB / Semua"></div>
+                </div>
+                <div class="form-grid-3">
+                    <div class="form-group"><label>Periode (masa berlaku)</label><input type="text" id="f-periode" placeholder="2025 - 2030"></div>
+                    <div class="form-group"><label>Jangka</label><input type="text" id="f-jangka" placeholder="5 Tahun"></div>
+                    <div class="form-group"><label>Link Dokumen (G-Drive)</label><input type="url" id="f-link" placeholder="https://drive.google.com/..."></div>
+                </div>
+                <div class="form-grid-2">
+                    <div class="form-group"><label>Deskripsi singkat kerja sama</label><textarea id="f-deskripsi" rows="2"></textarea></div>
+                    <div class="form-group"><label>Catatan</label><textarea id="f-catatan" rows="2"></textarea></div>
+                </div>
+                <div style="display:flex; justify-content:flex-end; gap:10px;">
+                    <button type="reset" class="btn btn-outline">Kosongkan</button>
+                    <button type="submit" class="btn btn-primary" id="btn-submit">Kirim ke Google Sheets</button>
+                </div>
+            </form>
+        </div>
+    </section>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- MODAL GAS -->
+<div id="gas-modal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,.55); z-index:9999; align-items:center; justify-content:center; padding:16px;">
+    <div style="background:#fff; border-radius:12px; max-width:520px; width:100%; padding:20px;">
+        <h3 style="margin-bottom:8px;">Koneksi Google Sheets Kerja Sama</h3>
+        <p style="font-size:0.84rem; color:#475569; margin-bottom:10px;">Tempel Web App URL (berakhiran <code>/exec</code>) dari Apps Script Kerja Sama Anda:</p>
+        <input type="url" id="gas-url-input" placeholder="https://script.google.com/macros/s/.../exec" style="width:100%; padding:10px; border:1px solid #cbd5e1; border-radius:8px; margin-bottom:10px;">
+        <div id="gas-status" style="font-size:0.82rem; color:#475569; margin-bottom:14px;">Status: Menunggu koneksi</div>
+        <div style="display:flex; gap:8px; justify-content:flex-end;">
+            <button class="btn btn-outline btn-sm" onclick="closeGasModal()">Tutup</button>
+            <button class="btn btn-save btn-sm" onclick="saveAndSyncGas()">Simpan &amp; Tarik Data</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const STORAGE_KEY = "dteti_kerjasama_v1";
+    const GAS_URL_KEY = "DTETI_KERJASAMA_GAS_URL";
+    // GANTI dengan URL Web App (/exec) dari Apps Script Kerja Sama kamu:
+    const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbw74KgnIEKKfzs0BETgV6cTzlSpJThRSs07IoNPeAXfvS4PpO5PU3X23ESFh-eavlhI/exec";
+
+    let allRecords = [];
+    let currentPage = 1;
+    let pageSize = 20;
+    let chartInstances = {};
+    let GAS_URL = localStorage.getItem(GAS_URL_KEY) || DEFAULT_GAS_URL;
+
+    function showToast(msg) {
+        const el = document.getElementById("toast");
+        el.textContent = msg;
+        el.classList.add("show");
+        setTimeout(() => el.classList.remove("show"), 3000);
+    }
+    function esc(s) { return String(s || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+    function switchTab(id) {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === id));
+        document.querySelectorAll(".tab-panel").forEach(p => p.classList.toggle("active", p.id === "tab-" + id));
+        if (id === "ringkasan") renderSummary();
+    }
+
+    function populateFilter(id, field, label) {
+        const sel = document.getElementById(id);
+        const cur = sel.value;
+        const vals = [...new Set(allRecords.map(r => String(r[field] || "").trim()).filter(Boolean))].sort();
+        sel.innerHTML = `<option value="">${label}</option>` + vals.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join(""); sel.value = cur; }  function updateKPI() { document.getElementById("kpi-total").textContent = allRecords.length; document.getElementById("kpi-int").textContent = allRecords.filter(r => /internasional/i.test(r.tingkat)).length; document.getElementById("kpi-nas").textContent = allRecords.filter(r => /nasional/i.test(r.tingkat)).length; document.getElementById("kpi-doc").textContent = allRecords.filter(r => r.linkDokumen && r.linkDokumen.startsWith("http")).length; }  function getFiltered() { const q = document.getElementById("search-input").value.toLowerCase().trim(); const j = document.getElementById("filter-jenis").value; const t = document.getElementById("filter-tingkat").value; const td = document.getElementById("filter-tridarma").value; const doc = document.getElementById("filter-doc").value; return allRecords.filter(r => { if (j && r.jenisDokumen !== j) return false; if (t && r.tingkat !== t) return false; if (td && r.tridarma !== td) return false; const hasDoc = !!(r.linkDokumen && r.linkDokumen.startsWith("http")); if (doc === "ada" && !hasDoc) return false; if (doc === "kosong" && hasDoc) return false; if (q) { const hay = `${r.noDokumen} ${r.jenisDokumen}${r.judul} ${r.mitra}${r.pic} ${r.tridarma}${r.lingkupProdi} ${r.deskripsi}${r.catatan}`.toLowerCase();
+                if (!hay.includes(q)) return false;
+            }
+            return true;
+        });
+    }
+
+    function changePageSize(v) { pageSize = v === "all" ? "all" : parseInt(v, 10); renderTable(1); }
+    function changePage(d) { renderTable(currentPage + d); }
+
+    function renderTable(page = 1) {
+        currentPage = page;
+        const filtered = getFiltered();
+        const isAll = pageSize === "all";
+        const totalPages = isAll ? 1 : Math.max(1, Math.ceil(filtered.length / pageSize));
+        if (currentPage > totalPages) currentPage = totalPages;
+        const start = isAll ? 0 : (currentPage - 1) * pageSize;
+        const slice = isAll ? filtered : filtered.slice(start, start + pageSize);
+
+        const tbody = document.getElementById("table-body");
+        if (!slice.length) {
+            tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:#64748b;padding:24px;">Tidak ada data yang cocok.</td></tr>`;
+        } else {
+            tbody.innerHTML = slice.map(r => {
+                const tCls = /internasional/i.test(r.tingkat) ? "badge-int" : (/nasional/i.test(r.tingkat) ? "badge-nas" : "badge-lok");
+                const docHtml = (r.linkDokumen && r.linkDokumen.startsWith("http"))
+                    ? `<span class="badge badge-ok">Ada</span><br><a class="doc-link" href="${esc(r.linkDokumen)}" target="_blank" rel="noopener">${esc(r.labelDokumen || "Buka Dokumen")}</a>`
+                    : `<span class="badge badge-miss">Kosong</span>${r.labelDokumen ? `<br><small>${esc(r.labelDokumen)}</small>` : ""}`;
+                return `<tr>
+                    <td><strong>${esc(r.noDokumen || "-")}</strong><br><small style="color:#475569">${esc(r.jenisDokumen || "-")}</small></td>
+                    <td><strong>${esc(r.judul || "-")}</strong><br><small style="color:#0e3d6e;font-weight:600">${esc(r.mitra || "-")}</small></td>
+                    <td>${esc(r.pic || "-")}<br><small style="color:#64748b">${esc(r.tridarma || "-")}</small></td>
+                    <td><span class="badge ${tCls}">${esc(r.tingkat \vert{}\vert{} "-")}</span><br><small>${esc(r.lingkupProdi || "-")}</small></td>
+                    <td><small>${esc(r.periode || "-")}</small><br><small style="color:#64748b">Jangka: ${esc(r.jangka || "-")}</small></td>
+                    <td><small>${esc(r.deskripsi \vert{}\vert{} "-")}</small>${r.catatan ? `<br><small style="color:#b45309">Catatan: ${esc(r.catatan)}</small>` : ""}</td>
