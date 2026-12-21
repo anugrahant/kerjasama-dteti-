@@ -637,8 +637,9 @@
         try {
             const res = await fetch(GAS_URL);
             const json = await res.json();
-            if (json.status === "success" && Array.isArray(json.data)) {
-                allRecords = json.data;
+           if (json.status === "success" && Array.isArray(json.data)) {
+    // Urutkan dari baris paling baru (bawah di G-Sheet) ke paling atas
+    allRecords = json.data.sort((a, b) => (Number(b._row) || 0) - (Number(a._row) || 0));
                 localStorage.setItem(STORAGE_KEY, JSON.stringify(allRecords));
                 refreshAllViews();
                 showToast(`Berhasil memuat ${allRecords.length} data`);
