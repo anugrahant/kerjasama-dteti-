@@ -128,7 +128,6 @@
         <button class="tab-btn" data-tab="form" onclick="switchTab('form')">➕ Tambah Data Baru</button>
     </div>
 
-    <!-- TAB 1: DATA -->
     <section id="tab-data" class="tab-panel active">
         <div class="kpi-grid">
             <div class="kpi-card"><div class="kpi-label">Total Kerja Sama</div><div class="kpi-val" id="kpi-total">0</div></div>
@@ -183,7 +182,6 @@
         </div>
     </section>
 
-    <!-- TAB 2: RINGKASAN -->
     <section id="tab-ringkasan" class="tab-panel">
         <div class="panel">
             <h2 style="font-size:1.1rem; color:var(--navy-dark); margin-bottom:14px;">Rekapitulasi &amp; Grafik Kerja Sama</h2>
@@ -197,7 +195,6 @@
         </div>
     </section>
 
-    <!-- TAB 3: FORM TAMBAH -->
     <section id="tab-form" class="tab-panel">
         <div class="panel">
             <h2 style="font-size:1.1rem; color:var(--navy-dark); margin-bottom:14px;">Tambah Data Kerja Sama Baru</h2>
@@ -236,7 +233,6 @@
 
 <div class="toast" id="toast"></div>
 
-<!-- MODAL GAS -->
 <div id="gas-modal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,.55); z-index:9999; align-items:center; justify-content:center; padding:16px;">
     <div style="background:#fff; border-radius:12px; max-width:520px; width:100%; padding:20px;">
         <h3 style="margin-bottom:8px;">Koneksi Google Sheets Kerja Sama</h3>
@@ -253,7 +249,6 @@
 <script>
     const STORAGE_KEY = "dteti_kerjasama_v1";
     const GAS_URL_KEY = "DTETI_KERJASAMA_GAS_URL";
-    // GANTI dengan URL Web App (/exec) dari Apps Script Kerja Sama kamu:
     const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbw74KgnIEKKfzs0BETgV6cTzlSpJThRSs07IoNPeAXfvS4PpO5PU3X23ESFh-eavlhI/exec";
 
     let allRecords = [];
@@ -268,7 +263,9 @@
         el.classList.add("show");
         setTimeout(() => el.classList.remove("show"), 3000);
     }
-    function esc(s) { return String(s || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+    function esc(s) {
+        return String(s || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+    }
     function switchTab(id) {
         document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === id));
         document.querySelectorAll(".tab-panel").forEach(p => p.classList.toggle("active", p.id === "tab-" + id));
@@ -279,7 +276,32 @@
         const sel = document.getElementById(id);
         const cur = sel.value;
         const vals = [...new Set(allRecords.map(r => String(r[field] || "").trim()).filter(Boolean))].sort();
-        sel.innerHTML = `<option value="">${label}</option>` + vals.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join(""); sel.value = cur; }  function updateKPI() { document.getElementById("kpi-total").textContent = allRecords.length; document.getElementById("kpi-int").textContent = allRecords.filter(r => /internasional/i.test(r.tingkat)).length; document.getElementById("kpi-nas").textContent = allRecords.filter(r => /nasional/i.test(r.tingkat)).length; document.getElementById("kpi-doc").textContent = allRecords.filter(r => r.linkDokumen && r.linkDokumen.startsWith("http")).length; }  function getFiltered() { const q = document.getElementById("search-input").value.toLowerCase().trim(); const j = document.getElementById("filter-jenis").value; const t = document.getElementById("filter-tingkat").value; const td = document.getElementById("filter-tridarma").value; const doc = document.getElementById("filter-doc").value; return allRecords.filter(r => { if (j && r.jenisDokumen !== j) return false; if (t && r.tingkat !== t) return false; if (td && r.tridarma !== td) return false; const hasDoc = !!(r.linkDokumen && r.linkDokumen.startsWith("http")); if (doc === "ada" && !hasDoc) return false; if (doc === "kosong" && hasDoc) return false; if (q) { const hay = `${r.noDokumen} ${r.jenisDokumen}${r.judul} ${r.mitra}${r.pic} ${r.tridarma}${r.lingkupProdi} ${r.deskripsi}${r.catatan}`.toLowerCase();
+        sel.innerHTML = `<option value="">${label}</option>` + vals.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join("");
+        sel.value = cur;
+    }
+
+    function updateKPI() {
+        document.getElementById("kpi-total").textContent = allRecords.length;
+        document.getElementById("kpi-int").textContent = allRecords.filter(r => /internasional/i.test(r.tingkat)).length;
+        document.getElementById("kpi-nas").textContent = allRecords.filter(r => /nasional/i.test(r.tingkat)).length;
+        document.getElementById("kpi-doc").textContent = allRecords.filter(r => r.linkDokumen && r.linkDokumen.startsWith("http")).length;
+    }
+
+    function getFiltered() {
+        const q = document.getElementById("search-input").value.toLowerCase().trim();
+        const j = document.getElementById("filter-jenis").value;
+        const t = document.getElementById("filter-tingkat").value;
+        const td = document.getElementById("filter-tridarma").value;
+        const doc = document.getElementById("filter-doc").value;
+        return allRecords.filter(r => {
+            if (j && r.jenisDokumen !== j) return false;
+            if (t && r.tingkat !== t) return false;
+            if (td && r.tridarma !== td) return false;
+            const hasDoc = !!(r.linkDokumen && r.linkDokumen.startsWith("http"));
+            if (doc === "ada" && !hasDoc) return false;
+            if (doc === "kosong" && hasDoc) return false;
+            if (q) {
+                const hay = `${r.noDokumen} ${r.jenisDokumen} ${r.judul} ${r.mitra} ${r.pic} ${r.tridarma} ${r.lingkupProdi} ${r.deskripsi} ${r.catatan}`.toLowerCase();
                 if (!hay.includes(q)) return false;
             }
             return true;
@@ -311,6 +333,155 @@
                     <td><strong>${esc(r.noDokumen || "-")}</strong><br><small style="color:#475569">${esc(r.jenisDokumen || "-")}</small></td>
                     <td><strong>${esc(r.judul || "-")}</strong><br><small style="color:#0e3d6e;font-weight:600">${esc(r.mitra || "-")}</small></td>
                     <td>${esc(r.pic || "-")}<br><small style="color:#64748b">${esc(r.tridarma || "-")}</small></td>
-                    <td><span class="badge ${tCls}">${esc(r.tingkat \vert{}\vert{} "-")}</span><br><small>${esc(r.lingkupProdi || "-")}</small></td>
+                    <td><span class="badge ${tCls}">${esc(r.tingkat || "-")}</span><br><small>${esc(r.lingkupProdi || "-")}</small></td>
                     <td><small>${esc(r.periode || "-")}</small><br><small style="color:#64748b">Jangka: ${esc(r.jangka || "-")}</small></td>
-                    <td><small>${esc(r.deskripsi \vert{}\vert{} "-")}</small>${r.catatan ? `<br><small style="color:#b45309">Catatan: ${esc(r.catatan)}</small>` : ""}</td>
+                    <td><small>${esc(r.deskripsi || "-")}</small>${r.catatan ? `<br><small style="color:#b45309">Catatan: ${esc(r.catatan)}</small>` : ""}</td>
+                    <td>${docHtml}</td>
+                </tr>`;
+            }).join("");
+        }
+
+        document.getElementById("page-info").textContent = isAll
+            ? `Menampilkan semua ${filtered.length} data`
+            : `Menampilkan ${filtered.length ? start + 1 : 0}–${Math.min(start + pageSize, filtered.length)} dari ${filtered.length} data (Hal. ${currentPage}/${totalPages})`;
+        document.getElementById("prev-btn").disabled = isAll || currentPage <= 1;
+        document.getElementById("next-btn").disabled = isAll || currentPage >= totalPages;
+    }
+
+    function countBy(field) {
+        const m = {};
+        allRecords.forEach(r => { const k = String(r[field] || "Tidak diisi").trim() || "Tidak diisi"; m[k] = (m[k] || 0) + 1; });
+        return Object.entries(m).sort((a, b) => b[1] - a[1]);
+    }
+    function buildSumCard(title, entries) {
+        return `<div class="summary-card"><h3>${title}</h3><table class="sum-table"><tbody>${entries.map(([k,v]) => `<tr><td>${esc(k)}</td><td>${v}</td></tr>`).join("")}</tbody></table></div>`;
+    }
+    function renderChart(id, type, entries, colors) {
+        if (chartInstances[id]) chartInstances[id].destroy();
+        chartInstances[id] = new Chart(document.getElementById(id), {
+            type,
+            data: { labels: entries.map(e => e[0]), datasets: [{ data: entries.map(e => e[1]), backgroundColor: colors, borderRadius: type === "bar" ? 6 : 0 }] },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: type !== "bar", position: "bottom" } }, scales: type === "bar" ? { y: { beginAtZero: true, ticks: { precision: 0 } } } : {} }
+        });
+    }
+    function renderSummary() {
+        const j = countBy("jenisDokumen");
+        const t = countBy("tingkat");
+        const td = countBy("tridarma");
+        const hasDoc = allRecords.filter(r => r.linkDokumen && r.linkDokumen.startsWith("http")).length;
+        const d = [["Ada Link Dokumen", hasDoc], ["Belum Ada Link", allRecords.length - hasDoc]];
+
+        renderChart("chart-jenis", "bar", j, ["#0e3d6e", "#2563eb", "#0d9488", "#f59e0b", "#6366f1"]);
+        renderChart("chart-tingkat", "doughnut", t, ["#1d4ed8", "#16a34a", "#f59e0b", "#94a3b8"]);
+        renderChart("chart-tridarma", "bar", td, ["#0d9488", "#2563eb", "#f59e0b", "#ec4899"]);
+        renderChart("chart-doc", "doughnut", d, ["#0d9488", "#ef4444"]);
+
+        document.getElementById("summary-grid").innerHTML =
+            buildSumCard("Berdasarkan Jenis Dokumen", j) +
+            buildSumCard("Berdasarkan Tingkat Kerja Sama", t) +
+            buildSumCard("Berdasarkan Kategori Tridarma", td) +
+            buildSumCard("Status Dokumen G-Drive", d);
+    }
+
+    async function handleSubmitForm(e) {
+        e.preventDefault();
+        if (!GAS_URL || !GAS_URL.includes("/exec")) { openGasModal(); return; }
+        const btn = document.getElementById("btn-submit");
+        btn.disabled = true; btn.textContent = "Menyimpan...";
+        const payload = {
+            noDokumen: document.getElementById("f-no").value.trim(),
+            jenisDokumen: document.getElementById("f-jenis").value.trim(),
+            judul: document.getElementById("f-judul").value.trim(),
+            pic: document.getElementById("f-pic").value.trim(),
+            tridarma: document.getElementById("f-tridarma").value.trim(),
+            mitra: document.getElementById("f-mitra").value.trim(),
+            periode: document.getElementById("f-periode").value.trim(),
+            linkDokumen: document.getElementById("f-link").value.trim(),
+            tingkat: document.getElementById("f-tingkat").value,
+            lingkupProdi: document.getElementById("f-prodi").value.trim(),
+            deskripsi: document.getElementById("f-deskripsi").value.trim(),
+            catatan: document.getElementById("f-catatan").value.trim(),
+            jangka: document.getElementById("f-jangka").value.trim()
+        };
+        try {
+            await fetch(GAS_URL, { method: "POST", body: JSON.stringify(payload) });
+            showToast("Data berhasil dikirim ke Google Sheets!");
+            document.getElementById("ks-form").reset();
+            await autoSyncFromGas();
+            switchTab("data");
+        } catch (err) {
+            alert("Gagal mengirim: " + err.message);
+        } finally {
+            btn.disabled = false; btn.textContent = "Kirim ke Google Sheets";
+        }
+    }
+
+    function exportCSV() {
+        const headers = ["No Dokumen","Jenis Dokumen","Judul Kerja sama","PIC/Dosen","Kategori Tridarma","Mitra","Periode","Link Dokumen","Tingkat","Lingkup Prodi","Deskripsi","Catatan","Jangka"];
+        const escCsv = v => `"${String(v || "").replace(/\r?\n/g, " ").replace(/"/g, '""')}"`;
+        const lines = [headers.join(",")];
+        allRecords.forEach(r => lines.push([r.noDokumen,r.jenisDokumen,r.judul,r.pic,r.tridarma,r.mitra,r.periode,r.linkDokumen||r.labelDokumen,r.tingkat,r.lingkupProdi,r.deskripsi,r.catatan,r.jangka].map(escCsv).join(",")));
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" }));
+        a.download = `Rekap_KerjaSama_DTETI_${new Date().toISOString().slice(0,10)}.csv`;
+        a.click();
+    }
+
+    function openGasModal() { document.getElementById("gas-url-input").value = GAS_URL; document.getElementById("gas-modal").style.display = "flex"; }
+    function closeGasModal() { document.getElementById("gas-modal").style.display = "none"; }
+
+    async function saveAndSyncGas() {
+        const url = document.getElementById("gas-url-input").value.trim();
+        const st = document.getElementById("gas-status");
+        if (!url.includes("/exec")) { st.textContent = "Pastikan URL berakhiran /exec"; return; }
+        GAS_URL = url; localStorage.setItem(GAS_URL_KEY, url);
+        st.textContent = "Menarik data...";
+        try {
+            const res = await fetch(url);
+            const json = await res.json();
+            if (json.status === "ok" && Array.isArray(json.rows)) {
+                allRecords = json.rows;
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(allRecords));
+                refreshAll();
+                st.textContent = `Berhasil! ${json.rows.length} data dimuat.`;
+                showToast(`Berhasil memuat ${json.rows.length} data.`);
+            } else {
+                st.textContent = "Error: " + (json.message || "Format response tidak sesuai.");
+            }
+        } catch (err) {
+            st.textContent = "Gagal: " + err.message;
+        }
+    }
+
+    async function autoSyncFromGas() {
+        if (!GAS_URL || !GAS_URL.includes("/exec")) return;
+        try {
+            showToast("Menyinkronkan data dari Google Sheets...");
+            const res = await fetch(GAS_URL);
+            const json = await res.json();
+            if (json.status === "ok" && Array.isArray(json.rows)) {
+                allRecords = json.rows;
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(allRecords));
+                refreshAll();
+                showToast(`Sinkron! ${allRecords.length} data kerja sama dimuat.`);
+            }
+        } catch (e) { console.warn(e); }
+    }
+
+    function refreshAll() {
+        populateFilter("filter-jenis", "jenisDokumen", "Semua Jenis Dokumen");
+        populateFilter("filter-tingkat", "tingkat", "Semua Tingkat");
+        populateFilter("filter-tridarma", "tridarma", "Semua Tridarma");
+        updateKPI();
+        renderTable(1);
+        renderSummary();
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+        try { const raw = localStorage.getItem(STORAGE_KEY); if (raw) allRecords = JSON.parse(raw) || []; } catch(e){}
+        refreshAll();
+        autoSyncFromGas();
+    });
+</script>
+</body>
+</html>
