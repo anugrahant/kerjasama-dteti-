@@ -192,6 +192,8 @@
                 <div class="chart-card"><h3>Tingkat Kerja Sama</h3><div class="chart-box"><canvas id="chart-tingkat"></canvas></div></div>
                 <div class="chart-card"><h3>Kategori Tridarma</h3><div class="chart-box"><canvas id="chart-tridarma"></canvas></div></div>
                 <div class="chart-card"><h3>Kelengkapan Link Dokumen</h3><div class="chart-box"><canvas id="chart-doc"></canvas></div></div>
+                <div class="chart-card"><h3>Lingkup Prodi</h3><div class="chart-box"><canvas id="chart-prodi"></canvas></div></div>
+                <div class="chart-card"><h3>Tren Berdasarkan Tahun (Periode)</h3><div class="chart-box"><canvas id="chart-tahun"></canvas></div></div>
             </div>
             <div class="summary-grid" id="summary-grid"></div>
         </div>
@@ -254,7 +256,7 @@
     const STORAGE_KEY = "dteti_kerjasama_v1";
     const GAS_URL_KEY = "DTETI_KERJASAMA_GAS_URL";
     // GANTI dengan URL Web App (/exec) dari Apps Script Kerja Sama kamu:
-    const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbyQgicfd6vhOGMmdnnWIr4du5v3JImLbpVrwKplcllZcu95NhLq24AOYJKZCpoTDAHX/exec";
+    const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbw74KgnIEKKfzs0BETgV6cTzlSpJThRSs07IoNPeAXfvS4PpO5PU3X23ESFh-eavlhI/exec";
 
     let allRecords = [];
     let currentPage = 1;
@@ -268,7 +270,11 @@
         el.classList.add("show");
         setTimeout(() => el.classList.remove("show"), 3000);
     }
-    function esc(s) { return String(s || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+
+    function esc(s) {
+        return String(s || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+    }
+
     function switchTab(id) {
         document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === id));
         document.querySelectorAll(".tab-panel").forEach(p => p.classList.toggle("active", p.id === "tab-" + id));
@@ -279,7 +285,32 @@
         const sel = document.getElementById(id);
         const cur = sel.value;
         const vals = [...new Set(allRecords.map(r => String(r[field] || "").trim()).filter(Boolean))].sort();
-        sel.innerHTML = `<option value="">${label}</option>` + vals.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join(""); sel.value = cur; }  function updateKPI() { document.getElementById("kpi-total").textContent = allRecords.length; document.getElementById("kpi-int").textContent = allRecords.filter(r => /internasional/i.test(r.tingkat)).length; document.getElementById("kpi-nas").textContent = allRecords.filter(r => /nasional/i.test(r.tingkat)).length; document.getElementById("kpi-doc").textContent = allRecords.filter(r => r.linkDokumen && r.linkDokumen.startsWith("http")).length; }  function getFiltered() { const q = document.getElementById("search-input").value.toLowerCase().trim(); const j = document.getElementById("filter-jenis").value; const t = document.getElementById("filter-tingkat").value; const td = document.getElementById("filter-tridarma").value; const doc = document.getElementById("filter-doc").value; return allRecords.filter(r => { if (j && r.jenisDokumen !== j) return false; if (t && r.tingkat !== t) return false; if (td && r.tridarma !== td) return false; const hasDoc = !!(r.linkDokumen && r.linkDokumen.startsWith("http")); if (doc === "ada" && !hasDoc) return false; if (doc === "kosong" && hasDoc) return false; if (q) { const hay = `${r.noDokumen} ${r.jenisDokumen}${r.judul} ${r.mitra}${r.pic} ${r.tridarma}${r.lingkupProdi} ${r.deskripsi}${r.catatan}`.toLowerCase();
+        sel.innerHTML = `<option value="">${label}</option>` + vals.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join("");
+        sel.value = cur;
+    }
+
+    function updateKPI() {
+        document.getElementById("kpi-total").textContent = allRecords.length;
+        document.getElementById("kpi-int").textContent = allRecords.filter(r => /internasional/i.test(r.tingkat)).length;
+        document.getElementById("kpi-nas").textContent = allRecords.filter(r => /nasional/i.test(r.tingkat)).length;
+        document.getElementById("kpi-doc").textContent = allRecords.filter(r => r.linkDokumen && r.linkDokumen.startsWith("http")).length;
+    }
+
+    function getFiltered() {
+        const q = document.getElementById("search-input").value.toLowerCase().trim();
+        const j = document.getElementById("filter-jenis").value;
+        const t = document.getElementById("filter-tingkat").value;
+        const td = document.getElementById("filter-tridarma").value;
+        const doc = document.getElementById("filter-doc").value;
+        return allRecords.filter(r => {
+            if (j && r.jenisDokumen !== j) return false;
+            if (t && r.tingkat !== t) return false;
+            if (td && r.tridarma !== td) return false;
+            const hasDoc = !!(r.linkDokumen && r.linkDokumen.startsWith("http"));
+            if (doc === "ada" && !hasDoc) return false;
+            if (doc === "kosong" && hasDoc) return false;
+            if (q) {
+                const hay = `${r.noDokumen} ${r.jenisDokumen} ${r.judul} ${r.mitra} ${r.pic} ${r.tridarma} ${r.lingkupProdi} ${r.deskripsi} ${r.catatan}`.toLowerCase();
                 if (!hay.includes(q)) return false;
             }
             return true;
@@ -311,7 +342,7 @@
                     <td><strong>${esc(r.noDokumen || "-")}</strong><br><small style="color:#475569">${esc(r.jenisDokumen || "-")}</small></td>
                     <td><strong>${esc(r.judul || "-")}</strong><br><small style="color:#0e3d6e;font-weight:600">${esc(r.mitra || "-")}</small></td>
                     <td>${esc(r.pic || "-")}<br><small style="color:#64748b">${esc(r.tridarma || "-")}</small></td>
-                    <td><span class="badge ${tCls}">${esc(r.tingkat \vert{}\vert{} "-")}</span><br><small>${esc(r.lingkupProdi || "-")}</small></td>
+                    <td><span class="badge ${tCls}">${esc(r.tingkat || "-")}</span><br><small>${esc(r.lingkupProdi || "-")}</small></td>
                     <td><small>${esc(r.periode || "-")}</small><br><small style="color:#64748b">Jangka: ${esc(r.jangka || "-")}</small></td>
                     <td><small>${esc(r.deskripsi || "-")}</small>${r.catatan ? `<br><small style="color:#b45309">Catatan: ${esc(r.catatan)}</small>` : ""}</td>
                     <td>${docHtml}</td>
@@ -335,40 +366,93 @@
         return map;
     }
 
+    function countByProdi() {
+        const map = {};
+        allRecords.forEach(r => {
+            const raw = String(r.lingkupProdi || "").trim();
+            if (!raw) {
+                map["Belum Diisi"] = (map["Belum Diisi"] || 0) + 1;
+                return;
+            }
+            const items = raw.split(/[,/;]+/).map(s => s.trim()).filter(Boolean);
+            items.forEach(p => {
+                map[p] = (map[p] || 0) + 1;
+            });
+        });
+        return map;
+    }
+
+    function countByTahun() {
+        const map = {};
+        allRecords.forEach(r => {
+            const raw = String(r.periode || "").trim();
+            const match = raw.match(/\b(19|20)\d{2}\b/);
+            const tahun = match ? match[0] : "Belum Diisi";
+            map[tahun] = (map[tahun] || 0) + 1;
+        });
+
+        const sorted = {};
+        Object.keys(map).sort((a, b) => {
+            if (a === "Belum Diisi") return 1;
+            if (b === "Belum Diisi") return -1;
+            return Number(a) - Number(b);
+        }).forEach(k => { sorted[k] = map[k]; });
+        return sorted;
+    }
+
     function drawChart(canvasId, type, labels, data, colors) {
         if (chartInstances[canvasId]) chartInstances[canvasId].destroy();
         const ctx = document.getElementById(canvasId).getContext("2d");
+        const isLine = type === "line";
         chartInstances[canvasId] = new Chart(ctx, {
             type,
-            data: { labels, datasets: [{ data, backgroundColor: colors }] },
+            data: {
+                labels,
+                datasets: [{
+                    data,
+                    backgroundColor: colors,
+                    borderColor: isLine ? colors[0] : undefined,
+                    borderWidth: isLine ? 2 : 0,
+                    tension: 0.3,
+                    fill: false
+                }]
+            },
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
-                plugins: { legend: { display: type !== "bar", position: "bottom" } }
+                plugins: { legend: { display: type !== "bar" && !isLine, position: "bottom" } },
+                scales: (type === "bar" || isLine) ? { y: { beginAtZero: true, ticks: { precision: 0 } } } : {}
             }
         });
     }
 
     function renderSummary() {
-        const palette = ["#0e3d6e", "#0d9488", "#f59e0b", "#2563eb", "#64748b", "#ef4444", "#8b5cf6"];
+        const palette = ["#0e3d6e", "#0d9488", "#f59e0b", "#2563eb", "#64748b", "#ef4444", "#8b5cf6", "#ec4899"];
         const jenis = countBy("jenisDokumen");
         const tingkat = countBy("tingkat");
         const tridarma = countBy("tridarma");
+        const prodi = countByProdi();
+        const tahun = countByTahun();
         const adaDoc = allRecords.filter(r => r.linkDokumen && r.linkDokumen.startsWith("http")).length;
 
         drawChart("chart-jenis", "bar", Object.keys(jenis), Object.values(jenis), palette);
         drawChart("chart-tingkat", "doughnut", Object.keys(tingkat), Object.values(tingkat), ["#2563eb", "#0d9488", "#f59e0b"]);
         drawChart("chart-tridarma", "pie", Object.keys(tridarma), Object.values(tridarma), palette);
         drawChart("chart-doc", "doughnut", ["Ada Link", "Belum Ada"], [adaDoc, allRecords.length - adaDoc], ["#0d9488", "#ef4444"]);
+        drawChart("chart-prodi", "bar", Object.keys(prodi), Object.values(prodi), palette);
+        drawChart("chart-tahun", "line", Object.keys(tahun), Object.values(tahun), ["#0e3d6e"]);
 
-        const makeCard = (title, obj) => {
-            const rows = Object.entries(obj).sort((a,b) => b[1] - a[1]).map(([k,v]) => `<tr><td>${esc(k)}</td><td>${v}</td></tr>`).join("");
+        const makeCard = (title, obj, keepOrder = false) => {
+            const entries = keepOrder ? Object.entries(obj) : Object.entries(obj).sort((a,b) => b[1] - a[1]);
+            const rows = entries.map(([k,v]) => `<tr><td>${esc(k)}</td><td>${v}</td></tr>`).join("");
             return `<div class="summary-card"><h3>${title}</h3><table class="sum-table">${rows}</table></div>`;
         };
         document.getElementById("summary-grid").innerHTML =
             makeCard("Berdasarkan Jenis Dokumen", jenis) +
             makeCard("Berdasarkan Tingkat", tingkat) +
-            makeCard("Berdasarkan Tridarma", tridarma);
+            makeCard("Berdasarkan Tridarma", tridarma) +
+            makeCard("Berdasarkan Lingkup Prodi", prodi) +
+            makeCard("Berdasarkan Tahun", tahun, true);
     }
 
     function refreshAllViews() {
