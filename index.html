@@ -279,7 +279,7 @@
     const STORAGE_KEY = "dteti_kerjasama_v1";
     const GAS_URL_KEY = "DTETI_KERJASAMA_GAS_URL";
     // GANTI dengan URL Web App (/exec) dari Apps Script Kerja Sama kamu:
-    const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbyQgicfd6vhOGMmdnnWIr4du5v3JImLbpVrwKplcllZcu95NhLq24AOYJKZCpoTDAHX/execc";
+    const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbw74KgnIEKKfzs0BETgV6cTzlSpJThRSs07IoNPeAXfvS4PpO5PU3X23ESFh-eavlhI/exec";
 
     let allRecords = [];
     let selectedRows = new Set();
@@ -299,6 +299,16 @@
 
     function esc(s) {
         return String(s || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+    }
+
+    // Urutkan aman: data terbaru (nomor baris paling besar) tampil di paling atas
+    function sortNewestFirst(records) {
+        if (!Array.isArray(records) || !records.length) return [];
+        const hasRowMeta = records.every(r => Number(r._row) > 1);
+        if (hasRowMeta) {
+            return [...records].sort((a, b) => Number(b._row) - Number(a._row));
+        }
+        return [...records].reverse();
     }
 
     function switchTab(id) {
@@ -486,8 +496,8 @@
                     <td>${docHtml}</td>
                     <td>
                         <div style="display:flex; gap:4px;">
-                            <button class="btn btn-primary btn-sm" onclick="editRow(${rowNum})" title="Edit baris ini">✏️</button>
-                            <button class="btn btn-danger btn-sm" onclick="deleteSingleRow(${rowNum})" title="Hapus baris ini">🗑️</button>
+                            <button class="btn btn-primary btn-sm" onclick="editRow(${rowNum})" ${rowNum ? "" : "disabled"} title="Edit baris ini">✏️</button>
+                            <button class="btn btn-danger btn-sm" onclick="deleteSingleRow(${rowNum})" ${rowNum ? "" : "disabled"} title="Hapus baris ini">🗑️</button>
                         </div>
                     </td>
                 </tr>`;
@@ -637,9 +647,8 @@
         try {
             const res = await fetch(GAS_URL);
             const json = await res.json();
-           if (json.status === "success" && Array.isArray(json.data)) {
-    // Urutkan dari baris paling baru (bawah di G-Sheet) ke paling atas
-    allRecords = json.data.sort((a, b) => (Number(b._row) || 0) - (Number(a._row) || 0));
+            if (json.status === "success" && Array.isArray(json.data)) {
+                allRecords = sortNewestFirst(json.data);
                 localStorage.setItem(STORAGE_KEY, JSON.stringify(allRecords));
                 refreshAllViews();
                 showToast(`Berhasil memuat ${allRecords.length} data`);
@@ -715,7 +724,7 @@
     window.addEventListener("DOMContentLoaded", () => {
         const cached = localStorage.getItem(STORAGE_KEY);
         if (cached) {
-            try { allRecords = JSON.parse(cached); refreshAllViews(); } catch {}
+            try { allRecords = sortNewestFirst(JSON.parse(cached)); refreshAllViews(); } catch {}
         }
         if (GAS_URL) autoSyncFromGas();
     });
