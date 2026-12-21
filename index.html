@@ -77,7 +77,7 @@
         .bulk-bar.show { display: flex; }
 
         .table-wrap { overflow-x: auto; }
-        table { width: 100%; border-collapse: collapse; font-size: 0.82rem; min-width: 1050px; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.82rem; min-width: 1080px; }
         th, td { padding: 10px 9px; border-bottom: 1px solid var(--border-light); text-align: left; vertical-align: top; }
         th { background: #f8fafc; color: #334155; font-weight: 700; white-space: nowrap; }
         tr:hover td { background: #f8fafc; }
@@ -129,7 +129,7 @@
         <button class="btn btn-glass" onclick="openGasModal()">🔗 Sync G-Sheet</button>
         <button class="btn btn-glass" onclick="exportCSV()">📄 Export CSV</button>
         <button class="btn btn-glass" onclick="autoSyncFromGas()">↻ Refresh Data</button>
-        <button class="btn btn-amber" onclick="switchTab('form')">+ Tambah Kerja Sama</button>
+        <button class="btn btn-amber" onclick="resetFormMode(); switchTab('form')">+ Tambah Kerja Sama</button>
     </div>
 </header>
 
@@ -137,7 +137,7 @@
     <div class="tabs-bar">
         <button class="tab-btn active" data-tab="data" onclick="switchTab('data')">📋 Data Kerja Sama</button>
         <button class="tab-btn" data-tab="ringkasan" onclick="switchTab('ringkasan')">📊 Ringkasan &amp; Grafik</button>
-        <button class="tab-btn" data-tab="form" onclick="switchTab('form')">➕ Tambah Data Baru</button>
+        <button class="tab-btn" data-tab="form" onclick="switchTab('form')">➕ Tambah / Edit Data</button>
     </div>
 
     <!-- TAB 1: DATA -->
@@ -222,10 +222,10 @@
         </div>
     </section>
 
-    <!-- TAB 3: FORM TAMBAH -->
+    <!-- TAB 3: FORM TAMBAH / EDIT -->
     <section id="tab-form" class="tab-panel">
         <div class="panel">
-            <h2 style="font-size:1.1rem; color:var(--navy-dark); margin-bottom:14px;">Tambah Data Kerja Sama Baru</h2>
+            <h2 id="form-title" style="font-size:1.1rem; color:var(--navy-dark); margin-bottom:14px;">Tambah Data Kerja Sama Baru</h2>
             <form id="ks-form" onsubmit="handleSubmitForm(event)">
                 <div class="form-grid-3">
                     <div class="form-group"><label>No Dokumen</label><input type="text" id="f-no" placeholder="Contoh: 123/UN1/FTK/..."></div>
@@ -251,7 +251,7 @@
                     <div class="form-group"><label>Catatan</label><textarea id="f-catatan" rows="2"></textarea></div>
                 </div>
                 <div style="display:flex; justify-content:flex-end; gap:10px;">
-                    <button type="reset" class="btn btn-outline">Kosongkan</button>
+                    <button type="button" class="btn btn-outline" onclick="resetFormMode()">Batal / Kosongkan</button>
                     <button type="submit" class="btn btn-primary" id="btn-submit">Kirim ke Google Sheets</button>
                 </div>
             </form>
@@ -279,11 +279,12 @@
     const STORAGE_KEY = "dteti_kerjasama_v1";
     const GAS_URL_KEY = "DTETI_KERJASAMA_GAS_URL";
     // GANTI dengan URL Web App (/exec) dari Apps Script Kerja Sama kamu:
-    const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbyQgicfd6vhOGMmdnnWIr4du5v3JImLbpVrwKplcllZcu95NhLq24AOYJKZCpoTDAHX/exec";
+    const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbw74KgnIEKKfzs0BETgV6cTzlSpJThRSs07IoNPeAXfvS4PpO5PU3X23ESFh-eavlhI/exec";
 
     let allRecords = [];
-    let selectedRows = new Set(); // Menyimpan nomor baris G-Sheet yang dicentang
+    let selectedRows = new Set();
     let currentSliceRows = [];
+    let editingRow = null;
     let currentPage = 1;
     let pageSize = 20;
     let chartInstances = {};
@@ -315,11 +316,11 @@
     }
 
     function updateKPI() {
-    document.getElementById("kpi-total").textContent = allRecords.length;
-    document.getElementById("kpi-int").textContent = allRecords.filter(r => /internasional/i.test(r.tingkat)).length;
-    document.getElementById("kpi-nas").textContent = allRecords.filter(r => /nasional/i.test(r.tingkat) && !/internasional/i.test(r.tingkat)).length;
-    document.getElementById("kpi-doc").textContent = allRecords.filter(r => r.linkDokumen && r.linkDokumen.startsWith("http")).length;
-}
+        document.getElementById("kpi-total").textContent = allRecords.length;
+        document.getElementById("kpi-int").textContent = allRecords.filter(r => /internasional/i.test(r.tingkat)).length;
+        document.getElementById("kpi-nas").textContent = allRecords.filter(r => /nasional/i.test(r.tingkat) && !/internasional/i.test(r.tingkat)).length;
+        document.getElementById("kpi-doc").textContent = allRecords.filter(r => r.linkDokumen && r.linkDokumen.startsWith("http")).length;
+    }
 
     function getFiltered() {
         const q = document.getElementById("search-input").value.toLowerCase().trim();
@@ -353,11 +354,7 @@
         bar.classList.toggle("show", count > 0);
 
         const selectAll = document.getElementById("select-all-chk");
-        if (currentSliceRows.length > 0 && currentSliceRows.every(rn => selectedRows.has(rn))) {
-            selectAll.checked = true;
-        } else {
-            selectAll.checked = false;
-        }
+        selectAll.checked = currentSliceRows.length > 0 && currentSliceRows.every(rn => selectedRows.has(rn));
     }
 
     function toggleRowSelect(rowNum, checked) {
@@ -419,6 +416,43 @@
         deleteRowsFromGas([rowNum]);
     }
 
+    // === EDIT ===
+    function editRow(rowNum) {
+        if (!rowNum) {
+            showToast("Refresh data terlebih dahulu agar nomor baris terbaca.");
+            return;
+        }
+        const r = allRecords.find(item => Number(item._row) === rowNum);
+        if (!r) return;
+
+        editingRow = rowNum;
+        document.getElementById("f-no").value = r.noDokumen || "";
+        document.getElementById("f-jenis").value = r.jenisDokumen || "";
+        document.getElementById("f-tingkat").value = r.tingkat || "Nasional";
+        document.getElementById("f-judul").value = r.judul || "";
+        document.getElementById("f-mitra").value = r.mitra || "";
+        document.getElementById("f-pic").value = r.pic || "";
+        document.getElementById("f-tridarma").value = r.tridarma || "";
+        document.getElementById("f-prodi").value = r.lingkupProdi || "";
+        document.getElementById("f-periode").value = r.periode || "";
+        document.getElementById("f-jangka").value = r.jangka || "";
+        document.getElementById("f-link").value = r.linkDokumen || "";
+        document.getElementById("f-deskripsi").value = r.deskripsi || "";
+        document.getElementById("f-catatan").value = r.catatan || "";
+
+        document.getElementById("form-title").textContent = `Edit Data (Baris #${rowNum})`;
+        document.getElementById("btn-submit").textContent = "Simpan Perubahan";
+        switchTab("form");
+        showToast("Mode Edit aktif — silakan ubah data lalu klik Simpan Perubahan");
+    }
+
+    function resetFormMode() {
+        editingRow = null;
+        document.getElementById("ks-form").reset();
+        document.getElementById("form-title").textContent = "Tambah Data Kerja Sama Baru";
+        document.getElementById("btn-submit").textContent = "Kirim ke Google Sheets";
+    }
+
     function renderTable(page = 1) {
         currentPage = page;
         const filtered = getFiltered();
@@ -450,7 +484,12 @@
                     <td><small>${esc(r.periode || "-")}</small><br><small style="color:#64748b">Jangka: ${esc(r.jangka || "-")}</small></td>
                     <td><small>${esc(r.deskripsi || "-")}</small>${r.catatan ? `<br><small style="color:#b45309">Catatan: ${esc(r.catatan)}</small>` : ""}</td>
                     <td>${docHtml}</td>
-                    <td><button class="btn btn-danger btn-sm" onclick="deleteSingleRow(${rowNum})" title="Hapus baris ini">🗑️</button></td>
+                    <td>
+                        <div style="display:flex; gap:4px;">
+                            <button class="btn btn-primary btn-sm" onclick="editRow(${rowNum})" title="Edit baris ini">✏️</button>
+                            <button class="btn btn-danger btn-sm" onclick="deleteSingleRow(${rowNum})" title="Hapus baris ini">🗑️</button>
+                        </div>
+                    </td>
                 </tr>`;
             }).join("");
         }
@@ -615,7 +654,11 @@
     async function handleSubmitForm(e) {
         e.preventDefault();
         const btn = document.getElementById("btn-submit");
+        const isEdit = editingRow !== null;
+
         const payload = {
+            action: isEdit ? "edit" : "add",
+            _row: isEdit ? editingRow : undefined,
             noDokumen: document.getElementById("f-no").value.trim(),
             jenisDokumen: document.getElementById("f-jenis").value.trim(),
             tingkat: document.getElementById("f-tingkat").value,
@@ -633,7 +676,7 @@
         };
 
         btn.disabled = true;
-        btn.textContent = "Mengirim...";
+        btn.textContent = isEdit ? "Menyimpan perubahan..." : "Mengirim...";
 
         try {
             const res = await fetch(GAS_URL, {
@@ -643,18 +686,18 @@
             });
             const json = await res.json();
             if (json.status === "success") {
-                showToast("Data berhasil disimpan ke Google Sheets!");
-                document.getElementById("ks-form").reset();
+                showToast(isEdit ? "Data berhasil diperbarui!" : "Data berhasil disimpan ke Google Sheets!");
+                resetFormMode();
                 await autoSyncFromGas();
                 switchTab("data");
             } else {
                 throw new Error(json.message);
             }
         } catch (err) {
-            showToast("Gagal mengirim: " + err.message);
+            showToast("Gagal: " + err.message);
         } finally {
             btn.disabled = false;
-            btn.textContent = "Kirim ke Google Sheets";
+            btn.textContent = editingRow !== null ? "Simpan Perubahan" : "Kirim ke Google Sheets";
         }
     }
 
