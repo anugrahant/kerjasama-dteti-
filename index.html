@@ -45,6 +45,8 @@
         .btn-primary { background: var(--navy); color: #fff; }
         .btn-outline { background: #fff; color: var(--text); border-color: var(--border); }
         .btn-save { background: var(--success); color: #fff; }
+        .btn-danger { background: var(--danger); color: #fff; }
+        .btn-danger:hover { background: #dc2626; }
         .btn-sm { padding: 5px 9px; font-size: 0.75rem; }
 
         .container { max-width: 1400px; margin: 18px auto; padding: 0 18px; }
@@ -67,11 +69,21 @@
         .filters input, .filters select { padding: 9px 11px; border: 1px solid var(--border); border-radius: 7px; font-size: 0.85rem; background: #fff; }
         .filters input[type="text"] { flex: 1; min-width: 220px; }
 
+        .bulk-bar {
+            display: none; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+            background: #fef2f2; border: 1px solid #fecaca; color: #991b1b;
+            padding: 10px 14px; border-radius: 8px; margin-bottom: 12px; font-size: 0.85rem; font-weight: 600;
+        }
+        .bulk-bar.show { display: flex; }
+
         .table-wrap { overflow-x: auto; }
-        table { width: 100%; border-collapse: collapse; font-size: 0.82rem; min-width: 980px; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.82rem; min-width: 1050px; }
         th, td { padding: 10px 9px; border-bottom: 1px solid var(--border-light); text-align: left; vertical-align: top; }
         th { background: #f8fafc; color: #334155; font-weight: 700; white-space: nowrap; }
         tr:hover td { background: #f8fafc; }
+        tr.row-selected td { background: #fef2f2; }
+        .chk-col { width: 38px; text-align: center; }
+        .chk-col input { width: 16px; height: 16px; cursor: pointer; }
 
         .badge { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 0.71rem; font-weight: 700; white-space: nowrap; }
         .badge-int { background: #dbeafe; color: #1e40af; }
@@ -150,10 +162,20 @@
                 </select>
             </div>
 
+            <!-- Bar Aksi Hapus Banyak -->
+            <div class="bulk-bar" id="bulk-bar">
+                <span id="bulk-count">0 data dipilih</span>
+                <div style="display:flex; gap:8px;">
+                    <button class="btn btn-outline btn-sm" onclick="clearSelection()">Batal Pilih</button>
+                    <button class="btn btn-danger btn-sm" onclick="deleteSelectedRows()">🗑️ Hapus Terpilih</button>
+                </div>
+            </div>
+
             <div class="table-wrap">
                 <table>
                     <thead>
                         <tr>
+                            <th class="chk-col"><input type="checkbox" id="select-all-chk" onchange="toggleSelectAll(this)" title="Pilih semua di halaman ini"></th>
                             <th>No Dokumen &amp; Jenis</th>
                             <th>Judul Kerja Sama &amp; Mitra</th>
                             <th>PIC / Dosen &amp; Tridarma</th>
@@ -161,6 +183,7 @@
                             <th>Periode &amp; Jangka</th>
                             <th>Deskripsi &amp; Catatan</th>
                             <th>Dokumen</th>
+                            <th>Aksi</th>
                         </tr>
                     </thead>
                     <tbody id="table-body"></tbody>
@@ -256,9 +279,11 @@
     const STORAGE_KEY = "dteti_kerjasama_v1";
     const GAS_URL_KEY = "DTETI_KERJASAMA_GAS_URL";
     // GANTI dengan URL Web App (/exec) dari Apps Script Kerja Sama kamu:
-    const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbyQgicfd6vhOGMmdnnWIr4du5v3JImLbpVrwKplcllZcu95NhLq24AOYJKZCpoTDAHX/exec";
+    const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbw74KgnIEKKfzs0BETgV6cTzlSpJThRSs07IoNPeAXfvS4PpO5PU3X23ESFh-eavlhI/exec";
 
     let allRecords = [];
+    let selectedRows = new Set(); // Menyimpan nomor baris G-Sheet yang dicentang
+    let currentSliceRows = [];
     let currentPage = 1;
     let pageSize = 20;
     let chartInstances = {};
@@ -320,6 +345,80 @@
     function changePageSize(v) { pageSize = v === "all" ? "all" : parseInt(v, 10); renderTable(1); }
     function changePage(d) { renderTable(currentPage + d); }
 
+    // === CHECKBOX & DELETE ===
+    function updateBulkBar() {
+        const bar = document.getElementById("bulk-bar");
+        const count = selectedRows.size;
+        document.getElementById("bulk-count").textContent = `${count} data dipilih`;
+        bar.classList.toggle("show", count > 0);
+
+        const selectAll = document.getElementById("select-all-chk");
+        if (currentSliceRows.length > 0 && currentSliceRows.every(rn => selectedRows.has(rn))) {
+            selectAll.checked = true;
+        } else {
+            selectAll.checked = false;
+        }
+    }
+
+    function toggleRowSelect(rowNum, checked) {
+        if (!rowNum) return;
+        if (checked) selectedRows.add(rowNum);
+        else selectedRows.delete(rowNum);
+        updateBulkBar();
+        const tr = document.querySelector(`tr[data-row="${rowNum}"]`);
+        if (tr) tr.classList.toggle("row-selected", checked);
+    }
+
+    function toggleSelectAll(masterChk) {
+        currentSliceRows.forEach(rn => {
+            if (masterChk.checked) selectedRows.add(rn);
+            else selectedRows.delete(rn);
+        });
+        renderTable(currentPage);
+    }
+
+    function clearSelection() {
+        selectedRows.clear();
+        renderTable(currentPage);
+    }
+
+    async function deleteRowsFromGas(rowNums) {
+        if (!rowNums.length) return;
+        const ok = confirm(`Yakin ingin menghapus ${rowNums.length} data dari Google Sheets? Tindakan ini tidak bisa dibatalkan.`);
+        if (!ok) return;
+
+        showToast(`Menghapus ${rowNums.length} data...`);
+        try {
+            const res = await fetch(GAS_URL, {
+                method: "POST",
+                headers: { "Content-Type": "text/plain;charset=utf-8" },
+                body: JSON.stringify({ action: "delete", rows: rowNums })
+            });
+            const json = await res.json();
+            if (json.status === "success") {
+                selectedRows.clear();
+                showToast(json.message || "Data berhasil dihapus!");
+                await autoSyncFromGas();
+            } else {
+                throw new Error(json.message);
+            }
+        } catch (err) {
+            showToast("Gagal menghapus: " + err.message);
+        }
+    }
+
+    function deleteSelectedRows() {
+        deleteRowsFromGas([...selectedRows]);
+    }
+
+    function deleteSingleRow(rowNum) {
+        if (!rowNum) {
+            showToast("Refresh data terlebih dahulu agar nomor baris terbaca.");
+            return;
+        }
+        deleteRowsFromGas([rowNum]);
+    }
+
     function renderTable(page = 1) {
         currentPage = page;
         const filtered = getFiltered();
@@ -329,16 +428,21 @@
         const start = isAll ? 0 : (currentPage - 1) * pageSize;
         const slice = isAll ? filtered : filtered.slice(start, start + pageSize);
 
+        currentSliceRows = slice.map(r => Number(r._row)).filter(n => n > 1);
+
         const tbody = document.getElementById("table-body");
         if (!slice.length) {
-            tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:#64748b;padding:24px;">Tidak ada data yang cocok.</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;color:#64748b;padding:24px;">Tidak ada data yang cocok.</td></tr>`;
         } else {
             tbody.innerHTML = slice.map(r => {
+                const rowNum = Number(r._row) || 0;
+                const isChecked = selectedRows.has(rowNum);
                 const tCls = /internasional/i.test(r.tingkat) ? "badge-int" : (/nasional/i.test(r.tingkat) ? "badge-nas" : "badge-lok");
                 const docHtml = (r.linkDokumen && r.linkDokumen.startsWith("http"))
                     ? `<span class="badge badge-ok">Ada</span><br><a class="doc-link" href="${esc(r.linkDokumen)}" target="_blank" rel="noopener">${esc(r.labelDokumen || "Buka Dokumen")}</a>`
                     : `<span class="badge badge-miss">Kosong</span>${r.labelDokumen ? `<br><small>${esc(r.labelDokumen)}</small>` : ""}`;
-                return `<tr>
+                return `<tr data-row="${rowNum}" class="${isChecked ? "row-selected" : ""}">
+                    <td class="chk-col"><input type="checkbox" ${isChecked ? "checked" : ""} ${rowNum ? "" : "disabled"} onchange="toggleRowSelect(${rowNum}, this.checked)"></td>
                     <td><strong>${esc(r.noDokumen || "-")}</strong><br><small style="color:#475569">${esc(r.jenisDokumen || "-")}</small></td>
                     <td><strong>${esc(r.judul || "-")}</strong><br><small style="color:#0e3d6e;font-weight:600">${esc(r.mitra || "-")}</small></td>
                     <td>${esc(r.pic || "-")}<br><small style="color:#64748b">${esc(r.tridarma || "-")}</small></td>
@@ -346,10 +450,12 @@
                     <td><small>${esc(r.periode || "-")}</small><br><small style="color:#64748b">Jangka: ${esc(r.jangka || "-")}</small></td>
                     <td><small>${esc(r.deskripsi || "-")}</small>${r.catatan ? `<br><small style="color:#b45309">Catatan: ${esc(r.catatan)}</small>` : ""}</td>
                     <td>${docHtml}</td>
+                    <td><button class="btn btn-danger btn-sm" onclick="deleteSingleRow(${rowNum})" title="Hapus baris ini">🗑️</button></td>
                 </tr>`;
             }).join("");
         }
 
+        updateBulkBar();
         document.getElementById("page-info").textContent = filtered.length
             ? `Menampilkan ${start + 1}–${Math.min(start + slice.length, filtered.length)} dari ${filtered.length} data`
             : "Menampilkan 0 data";
@@ -460,7 +566,7 @@
         populateFilter("filter-tingkat", "tingkat", "Semua Tingkat");
         populateFilter("filter-tridarma", "tridarma", "Semua Tridarma");
         updateKPI();
-        renderTable(1);
+        renderTable(currentPage);
         if (document.getElementById("tab-ringkasan").classList.contains("active")) renderSummary();
     }
 
@@ -562,7 +668,6 @@
         a.click();
     }
 
-    // Inisialisasi saat halaman dibuka
     window.addEventListener("DOMContentLoaded", () => {
         const cached = localStorage.getItem(STORAGE_KEY);
         if (cached) {
