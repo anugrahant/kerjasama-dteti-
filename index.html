@@ -643,12 +643,21 @@
 
     async function autoSyncFromGas() {
         if (!GAS_URL) return false;
+        const user = sessionStorage.getItem("ks_user") || "";
+        const pass = sessionStorage.getItem("ks_pass") || "";
+        if (!user || !pass) {
+            const ov = document.getElementById("loginOverlay");
+            if (ov) ov.style.display = "flex";
+            return false;
+        }
         showToast("Menyinkronkan data dari G-Sheet...");
         try {
-            const res = await fetch(GAS_URL);
+            const url = `${GAS_URL}?action=all&user=${encodeURIComponent(user)}&pass=${encodeURIComponent(pass)}`;
+            const res = await fetch(url);
             const json = await res.json();
-            if (json.status === "success" && Array.isArray(json.data)) {
-                allRecords = sortNewestFirst(json.data);
+            const list = Array.isArray(json.data) ? json.data : (Array.isArray(json.rows) ? json.rows : null);
+            if (json.status === "success" && list) {
+                allRecords = sortNewestFirst(list);
                 localStorage.setItem(STORAGE_KEY, JSON.stringify(allRecords));
                 refreshAllViews();
                 showToast(`Berhasil memuat ${allRecords.length} data`);
