@@ -373,10 +373,11 @@
         if (!DEFAULT_GAS_URL) return false;
         showToast("Memuat data terbaru...");
         try {
-            const res = await fetch(DEFAULT_GAS_URL);
+            const res = await fetch(`${DEFAULT_GAS_URL}?action=all`);
             const json = await res.json();
-            if (json.status === "success" && Array.isArray(json.data)) {
-                allRecords = sortNewestFirst(json.data);
+            const list = Array.isArray(json.rows) ? json.rows : (Array.isArray(json.data) ? json.data : null);
+            if (json.status === "success" && list) {
+                allRecords = sortNewestFirst(list);
                 localStorage.setItem(STORAGE_KEY, JSON.stringify(allRecords));
                 refreshAllViews();
                 showToast(`Berhasil memuat ${allRecords.length} data`);
@@ -388,7 +389,6 @@
             return false;
         }
     }
-
     function exportCSV() {
         const headers = ["noDokumen","jenisDokumen","judul","mitra","pic","tridarma","tingkat","lingkupProdi","periode","jangka","deskripsi","catatan","linkDokumen"];
         const rows = getFiltered().map(r => headers.map(h => `"${String(r[h] || "").replace(/"/g, '""')}"`).join(","));
