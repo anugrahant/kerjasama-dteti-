@@ -683,8 +683,10 @@
         const btn = document.getElementById("btn-submit");
         const isEdit = editingRow !== null;
         const payload = {
+            user: sessionStorage.getItem("ks_user") || "",
+            pass: sessionStorage.getItem("ks_pass") || "",
             action: isEdit ? "edit" : "add",
-            _row: isEdit ? editingRow : undefined,
+            excelRow: isEdit ? editingRow : undefined,
             noDokumen: document.getElementById("f-no").value.trim(),
             jenisDokumen: document.getElementById("f-jenis").value.trim(),
             tingkat: document.getElementById("f-tingkat").value,
