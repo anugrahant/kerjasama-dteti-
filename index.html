@@ -505,6 +505,69 @@
         document.getElementById("btn-submit").textContent = "Kirim ke Google Sheets";
     }
 
+    function getStatusMasaBerlaku(periode, jangka) {
+        const teks = `${String(periode || "")} ${String(jangka || "")}`.trim();
+        if (!teks || teks === "-") {
+            return { label: "Belum terdefinisi", style: "background:#e2e8f0;color:#475569;" };
+        }
+
+        const now = new Date();
+        const currentYear = now.getFullYear();
+        let endDate = null;
+
+        // 1. Cek format tanggal lengkap DD/MM/YYYY atau DD-MM-YYYY
+        const dmyMatches = [...teks.matchAll(/\b(\d{1,2})[\/\-](\d{1,2})[\/\-]((?:19|20)\d{2})\b/g)];
+        if (dmyMatches.length > 0) {
+            const last = dmyMatches[dmyMatches.length - 1];
+            endDate = new Date(Number(last[3]), Number(last[2]) - 1, Number(last[1]));
+        }
+
+        // 2. Cek format bulan teks (mis. "12 Jan 2027" atau "Desember 2026")
+        if (!endDate) {
+            const bulanMap = {
+                jan:0, januari:0, january:0, feb:1, februari:1, february:1,
+                mar:2, maret:2, march:2, apr:3, april:3, mei:4, may:4,
+                jun:5, juni:5, june:5, jul:6, juli:6, july:6,
+                agu:7, agustus:7, aug:7, august:7, sep:8, september:8,
+                okt:9, oktober:9, oct:9, october:9, nov:10, november:10,
+                des:11, desember:11, dec:11, december:11
+            };
+            const textMonthMatches = [...teks.matchAll(/\b(?:(\d{1,2})\s+)?(januari|january|februari|february|maret|march|april|mei|may|juni|june|juli|july|agustus|august|september|oktober|october|november|desember|december|jan|feb|mar|apr|jun|jul|agu|aug|sep|okt|oct|nov|des|dec)\.?\s+((?:19|20)\d{2})\b/gi)];
+            if (textMonthMatches.length > 0) {
+                const last = textMonthMatches[textMonthMatches.length - 1];
+                const day = last[1] ? Number(last[1]) : 28;
+                const month = bulanMap[last[2].toLowerCase()];
+                const year = Number(last[3]);
+                endDate = new Date(year, month, day);
+            }
+        }
+
+        // 3. Jika hanya ada tahun (mis. "2025-2030" atau "2026")
+        if (!endDate) {
+            const years = [...String(periode || "").matchAll(/\b((?:19|20)\d{2})\b/g)].map(m => Number(m[1]));
+            if (years.length === 0) {
+                return { label: "Belum terdefinisi", style: "background:#e2e8f0;color:#475569;" };
+            }
+            const endYear = Math.max(...years);
+            if (endYear <= currentYear) {
+                return { label: "Sudah habis", style: "background:#fee2e2;color:#b91c1c;" };
+            }
+            if (endYear - currentYear === 1) {
+                return { label: "Hampir habis", style: "background:#fef3c7;color:#b45309;" };
+            }
+            return { label: "Aktif", style: "background:#dcfce7;color:#15803d;" };
+        }
+
+        const diffDays = (endDate - now) / (1000 * 60 * 60 * 24);
+        if (diffDays <= 0 || endDate.getFullYear() <= currentYear) {
+            return { label: "Sudah habis", style: "background:#fee2e2;color:#b91c1c;" };
+        }
+        if (diffDays <= 365) {
+            return { label: "Hampir habis", style: "background:#fef3c7;color:#b45309;" };
+        }
+        return { label: "Aktif", style: "background:#dcfce7;color:#15803d;" };
+    }
+
     function renderTable(page = 1) {
         currentPage = page;
         const filtered = getFiltered();
@@ -524,6 +587,7 @@
                 const rowNum = Number(r.excelRow || r._row) || 0;
                 const isChecked = selectedRows.has(rowNum);
                 const tCls = /internasional/i.test(r.tingkat) ? "badge-int" : (/nasional/i.test(r.tingkat) ? "badge-nas" : "badge-lok");
+                const statusMasa = getStatusMasaBerlaku(r.periode, r.jangka);
                 const docHtml = (r.linkDokumen && r.linkDokumen.startsWith("http"))
                     ? `<span class="badge badge-ok">Ada</span><br><a class="doc-link" href="${esc(r.linkDokumen)}" target="_blank" rel="noopener">${esc(r.labelDokumen || "Buka Dokumen")}</a>`
                     : `<span class="badge badge-miss">Kosong</span>${r.labelDokumen ? `<br><small>${esc(r.labelDokumen)}</small>` : ""}`;
@@ -533,7 +597,11 @@
                     <td><strong>${esc(r.judul || "-")}</strong><br><small style="color:#0e3d6e;font-weight:600">${esc(r.mitra || "-")}</small></td>
                     <td>${esc(r.pic || "-")}<br><small style="color:#64748b">${esc(r.tridarma || "-")}</small></td>
                     <td><span class="badge ${tCls}">${esc(r.tingkat || "-")}</span><br><small>${esc(r.lingkupProdi || "-")}</small></td>
-                    <td><small>${esc(r.periode || "-")}</small><br><small style="color:#64748b">Jangka: ${esc(r.jangka || "-")}</small></td>
+                    <td>
+                        <small>${esc(r.periode || "-")}</small><br>
+                        <small style="color:#64748b">Jangka: ${esc(r.jangka || "-")}</small><br>
+                        <span class="badge" style="${statusMasa.style}; margin-top:4px; display:inline-block;">${statusMasa.label}</span>
+                    </td>
                     <td><small>${esc(r.deskripsi || "-")}</small>${r.catatan ? `<br><small style="color:#b45309">Catatan: ${esc(r.catatan)}</small>` : ""}</td>
                     <td>${docHtml}</td>
                     <td>
@@ -660,7 +728,6 @@
         renderTable(currentPage);
         if (document.getElementById("tab-ringkasan").classList.contains("active")) renderSummary();
     }
-
     // === KONEKSI GOOGLE SHEETS ===
     function openGasModal() {
         document.getElementById("gas-url-input").value = GAS_URL;
