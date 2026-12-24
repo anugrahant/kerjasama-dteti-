@@ -392,6 +392,36 @@
         renderTable(currentPage);
     }
 
+    async function doAdminLogin() {
+        const u = document.getElementById("loginUser").value.trim();
+        const p = document.getElementById("loginPass").value;
+        const errEl = document.getElementById("loginError");
+        errEl.style.display = "none";
+        if (!u || !p) {
+            errEl.textContent = "Username dan password wajib diisi.";
+            errEl.style.display = "block";
+            return;
+        }
+        try {
+            const url = `${GAS_URL}?action=all&user=${encodeURIComponent(u)}&pass=${encodeURIComponent(p)}`;
+            const res = await fetch(url);
+            const json = await res.json();
+            const list = Array.isArray(json.data) ? json.data : (Array.isArray(json.rows) ? json.rows : null);
+            if (json.status === "success" && list) {
+                sessionStorage.setItem("ks_user", u);
+                sessionStorage.setItem("ks_pass", p);
+                document.getElementById("loginOverlay").style.display = "none";
+                onKerjaSamaLoaded(list);
+            } else {
+                errEl.textContent = json.message || "Username atau password salah.";
+                errEl.style.display = "block";
+            }
+        } catch (err) {
+            errEl.textContent = "Gagal koneksi: " + err.message;
+            errEl.style.display = "block";
+        }
+    }
+
     function clearSelection() {
         selectedRows.clear();
         renderTable(currentPage);
@@ -407,7 +437,12 @@
             const res = await fetch(GAS_URL, {
                 method: "POST",
                 headers: { "Content-Type": "text/plain;charset=utf-8" },
-                body: JSON.stringify({ action: "delete", rows: rowNums })
+                body: JSON.stringify({
+                    user: sessionStorage.getItem("ks_user") || "",
+                    pass: sessionStorage.getItem("ks_pass") || "",
+                    action: "delete",
+                    rows: rowNums
+                })
             });
             const json = await res.json();
             if (json.status === "success") {
@@ -433,7 +468,6 @@
         }
         deleteRowsFromGas([rowNum]);
     }
-
     // === EDIT ===
     function editRow(rowNum) {
         if (!rowNum) {
