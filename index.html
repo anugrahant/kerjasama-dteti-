@@ -279,7 +279,7 @@
     const STORAGE_KEY = "dteti_kerjasama_v1";
     const GAS_URL_KEY = "DTETI_KERJASAMA_GAS_URL";
     // GANTI dengan URL Web App (/exec) dari Apps Script Kerja Sama kamu:
-    const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbyQgicfd6vhOGMmdnnWIr4du5v3JImLbpVrwKplcllZcu95NhLq24AOYJKZCpoTDAHX/exec";
+    const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycby7QfdM5M0zdkzeyIKS4gv-yRpEAYzodDGFeCZYOG0COMk_sNvvLWyV6w4voWqD5u4/exec";
 
     let allRecords = [];
     let selectedRows = new Set();
@@ -288,7 +288,7 @@
     let currentPage = 1;
     let pageSize = 20;
     let chartInstances = {};
-    let GAS_URL = localStorage.getItem(GAS_URL_KEY) || DEFAULT_GAS_URL;
+    let GAS_URL = DEFAULT_GAS_URL;
 
     function showToast(msg) {
         const el = document.getElementById("toast");
