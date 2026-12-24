@@ -474,7 +474,7 @@
             showToast("Refresh data terlebih dahulu agar nomor baris terbaca.");
             return;
         }
-        const r = allRecords.find(item => Number(item._row) === rowNum);
+        const r = allRecords.find(item => Number(item.excelRow || item._row) === Number(rowNum));
         if (!r) return;
 
         editingRow = rowNum;
@@ -514,14 +514,14 @@
         const start = isAll ? 0 : (currentPage - 1) * pageSize;
         const slice = isAll ? filtered : filtered.slice(start, start + pageSize);
 
-        currentSliceRows = slice.map(r => Number(r._row)).filter(n => n > 1);
+        currentSliceRows = slice.map(r => Number(r.excelRow || r._row)).filter(n => n > 1);
 
         const tbody = document.getElementById("table-body");
         if (!slice.length) {
             tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;color:#64748b;padding:24px;">Tidak ada data yang cocok.</td></tr>`;
         } else {
             tbody.innerHTML = slice.map(r => {
-                const rowNum = Number(r._row) || 0;
+                const rowNum = Number(r.excelRow || r._row) || 0;
                 const isChecked = selectedRows.has(rowNum);
                 const tCls = /internasional/i.test(r.tingkat) ? "badge-int" : (/nasional/i.test(r.tingkat) ? "badge-nas" : "badge-lok");
                 const docHtml = (r.linkDokumen && r.linkDokumen.startsWith("http"))
