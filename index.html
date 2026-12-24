@@ -670,11 +670,18 @@
         }
     }
 
+    function onKerjaSamaLoaded(rows) {
+        if (!Array.isArray(rows)) return;
+        allRecords = sortNewestFirst(rows);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(allRecords));
+        refreshAllViews();
+        showToast(`Berhasil memuat ${allRecords.length} data`);
+    }
+
     async function handleSubmitForm(e) {
         e.preventDefault();
         const btn = document.getElementById("btn-submit");
         const isEdit = editingRow !== null;
-
         const payload = {
             action: isEdit ? "edit" : "add",
             _row: isEdit ? editingRow : undefined,
